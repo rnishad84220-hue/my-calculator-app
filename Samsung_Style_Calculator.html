@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#f7f7f9">
+<title>Samsung Style Calculator</title>
+<style>
+:root{--bg:#f7f7f9;--ink:#55565a;--soft:#e9e9ec;--op:#858585;--green:#19aa19;--line:#e5e5e7}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:Roboto,"Arial",sans-serif;color:var(--ink)}
+.app{height:100dvh;min-height:520px;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 5.2% env(safe-area-inset-bottom);}
+.display{height:36%;min-height:190px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:0 5px 16px;overflow:hidden}
+.expression{font-size:clamp(20px,5vw,30px);color:#858589;min-height:34px;max-width:100%;overflow:hidden;white-space:nowrap}
+.result{font-size:clamp(54px,11vw,72px);font-weight:300;line-height:1.15;max-width:100%;overflow:hidden;white-space:nowrap;display:flex;align-items:center}
+.cursor{display:inline-block;width:3px;height:.9em;background:#5a9d2a;margin-left:3px;animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.tools{height:8%;min-height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 7% 10px}
+.tool{border:0;background:transparent;color:#8b8b8d;width:42px;height:42px;display:grid;place-items:center;padding:6px}
+.tool svg{width:27px;height:27px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tool:first-child{color:#c9c9cc}.tool.delete{color:#438d20}
+.rule{height:1px;background:var(--line);flex:none;margin-bottom:clamp(28px,7.5vh,58px)}
+.keys{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:clamp(9px,2.1vw,15px);padding-bottom:2px}
+.key{border:0;border-radius:50%;background:#fff;color:#55565a;font-size:clamp(30px,7vw,43px);font-weight:400;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;box-shadow:none;touch-action:manipulation}
+.key:active{filter:brightness(.94);transform:scale(.97)}
+.key.function{background:#e9e9ec;font-size:clamp(25px,6vw,34px)}
+.key.operator{background:var(--op);color:white;font-size:clamp(38px,8vw,48px)}
+.key.equals{background:var(--green);color:#fff;font-size:clamp(39px,8vw,48px)}
+.key.blank{visibility:hidden;pointer-events:none}
+.history-panel{position:fixed;inset:0 0 0 auto;width:min(88%,390px);background:#fff;z-index:5;box-shadow:-8px 0 30px #0002;transform:translateX(110%);transition:transform .25s;padding:22px 18px;display:flex;flex-direction:column}
+.history-panel.open{transform:translateX(0)}
+.panel-head{display:flex;justify-content:space-between;align-items:center;font-size:22px;margin-bottom:20px}
+.panel-head button{border:0;background:transparent;font-size:28px;color:#555}
+.history-list{overflow:auto;display:flex;flex-direction:column;gap:12px}
+.history-item{border-bottom:1px solid #eee;padding:10px 4px;text-align:right}
+.history-item small{display:block;color:#888;font-size:15px;margin-bottom:5px}.history-item strong{font-size:24px;font-weight:400}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#333;color:white;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}
+@media(max-height:650px){.display{height:29%;min-height:145px}.rule{margin-bottom:18px}.keys{gap:7px}.key{font-size:28px}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="display" aria-live="polite">
+    <div class="expression" id="expression"></div>
+    <div class="result"><span id="screen">0</span><i class="cursor" id="cursor"></i></div>
+  </section>
+  <nav class="tools" aria-label="Calculator tools">
+    <button class="tool" id="historyBtn" aria-label="History" title="History"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></button>
+    <button class="tool" id="convertBtn" aria-label="Unit converter" title="Unit converter"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 6v5m3-5v3m3-3v5m3-5v3m3-3v5"/></svg></button>
+    <button class="tool" id="scientificBtn" aria-label="Scientific functions" title="Scientific functions"><svg viewBox="0 0 24 24"><rect x="3" y="2.5" width="18" height="19" rx="2"/><path d="M7 7l1.5 1.5L11 5.5M14 7h4M7 14h4m3 0h4M7 18h4m3 0h4"/><path d="M8 11h2"/></svg></button>
+    <button class="tool delete" id="backspace" aria-label="Backspace" title="Backspace"><svg viewBox="0 0 24 24"><path d="M9 4H20a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9L2 12z"/><path d="m12 9 6 6m0-6-6 6"/></svg></button>
+  </nav>
+  <div class="rule"></div>
+  <section class="keys" aria-label="Calculator keypad">
+    <button class="key function" data-action="clear">C</button>
+    <button class="key function" data-value="()">( )</button>
+    <button class="key function" data-value="%">%</button>
+    <button class="key operator" data-value="÷">÷</button>
+    <button class="key" data-value="7">7</button><button class="key" data-value="8">8</button><button class="key" data-value="9">9</button><button class="key operator" data-value="×">×</button>
+    <button class="key" data-value="4">4</button><button class="key" data-value="5">5</button><button class="key" data-value="6">6</button><button class="key operator" data-value="−">−</button>
+    <button class="key" data-value="1">1</button><button class="key" data-value="2">2</button><button class="key" data-value="3">3</button><button class="key operator" data-value="+">+</button>
+    <button class="key" data-action="sign">+/−</button><button class="key" data-value="0">0</button><button class="key" data-value=".">.</button><button class="key equals" data-action="equals">=</button>
+  </section>
+</main>
+<aside class="history-panel" id="historyPanel"><div class="panel-head"><span>Calculation history</span><button id="closeHistory" aria-label="Close">×</button></div><div class="history-list" id="historyList"><p style="color:#888">No history yet</p></div></aside>
+<div class="toast" id="toast"></div>
+<script>
+(()=>{
+const screen=document.getElementById('screen'),expr=document.getElementById('expression'),cursor=document.getElementById('cursor');
+let input='0',justSolved=false,history=[];
+const show=()=>{screen.textContent=input;expr.textContent='';cursor.style.display='inline-block';};
+const pretty=s=>s.replace(/\*/g,'×').replace(/\//g,'÷').replace(/-/g,'−');
+function add(v){
+ if(v==='()'){const opens=(input.match(/\(/g)||[]).length,closes=(input.match(/\)/g)||[]).length;v=(/[0-9.)]$/.test(input)&&opens===closes)?'×(':'(';}
+ if(justSolved&&!/[+−×÷%)]/.test(v))input='0';
+ justSolved=false;
+ if(/[0-9]/.test(v)&&v.length===1){if(input==='0')input=v;else input+=v;}
+ else if(v==='.'){const part=input.split(/[+−×÷()%]/).pop();if(!part.includes('.'))input+=part===''?'0.':'.';}
+ else if(['+','−','×','÷'].includes(v)){if(input==='0'&&v!=='−')return;if(/[+−×÷]$/.test(input))input=input.slice(0,-1)+v;else input+=v;}
+ else if(v==='%' ){if(/[0-9)]$/.test(input))input+='%';}
+ else input+=v;
+ show();}
+function tokenize(s){s=s.replace(/×/g,'*').replace(/÷/g,'/').replace(/−/g,'-').replace(/\s/g,'');let t=[],i=0;while(i<s.length){let c=s[i];if(/[0-9.]/.test(c)){let n='';while(i<s.length&&/[0-9.]/.test(s[i]))n+=s[i++];if((n.match(/\./g)||[]).length>1)throw Error();t.push({type:'num',v:Number(n)});continue;}if('+-*/()%'.includes(c)){t.push({type:'op',v:c});i++;continue;}throw Error();}return t;}
+function calculate(source){let t=tokenize(source),out=[],ops=[],prev='start';const prec={'u-':4,'%':5,'*':3,'/':3,'+':2,'-':2};for(let i=0;i<t.length;i++){let x=t[i];if(x.type==='num'){out.push(x.v);prev='num';continue;}let o=x.v;if(o==='('){ops.push(o);prev='(';continue;}if(o===')'){while(ops.length&&ops.at(-1)!=='(')out.push(ops.pop());if(ops.pop()!=='(')throw Error();prev='num';continue;}if(o==='%' ){out.push('%');prev='%';continue;}if(o==='-'&&(prev==='start'||prev==='('||prev==='op'))o='u-';while(ops.length&&ops.at(-1)!=='('&&(prec[ops.at(-1)]>prec[o]||(prec[ops.at(-1)]===prec[o]&&o!=='u-')))out.push(ops.pop());ops.push(o);prev='op';}while(ops.length){let o=ops.pop();if(o==='(')throw Error();out.push(o);}let st=[];for(let x of out){if(typeof x==='number'){st.push(x);continue;}if(x==='u-'){if(!st.length)throw Error();st.push(-st.pop());continue;}if(x==='%'){if(!st.length)throw Error();st.push(st.pop()/100);continue;}if(st.length<2)throw Error();let b=st.pop(),a=st.pop();let r=x==='+'?a+b:x==='-'?a-b:x==='*'?a*b:x==='/'?a/b:NaN;if(!Number.isFinite(r))throw Error();st.push(r);}if(st.length!==1||!Number.isFinite(st[0]))throw Error();return st[0];}
+function fmt(n){if(Object.is(n,-0))n=0;return Number(n.toPrecision(12)).toString();}
+function equals(){try{let clean=input.replace(/[+−×÷.]$/,'');let value=calculate(clean);let result=fmt(value);history.unshift({q:pretty(clean),a:result});history=history.slice(0,50);input=result;expr.textContent=pretty(clean)+' =';screen.textContent=result;justSolved=true;cursor.style.display='none';renderHistory();}catch(e){toast('Invalid calculation');}}
+function back(){if(justSolved){input='0';justSolved=false;}else input=input.length>1?input.slice(0,-1):'0';show();}
+function sign(){if(input==='0')return;let m=input.match(/(\d*\.?\d+)%?$/);if(m){let start=m.index,token=m[0],neg=token.startsWith('-');input=input.slice(0,start)+(neg?token.slice(1):'-'+token);}show();}
+function clear(){input='0';justSolved=false;show();}
+function toast(s){let el=document.getElementById('toast');el.textContent=s;el.classList.add('show');setTimeout(()=>el.classList.remove('show'),1500);}
+function renderHistory(){let box=document.getElementById('historyList');box.innerHTML='';if(!history.length){box.innerHTML='<p style="color:#888">No history yet</p>';return;}history.forEach(h=>{let d=document.createElement('div');d.className='history-item';let sm=document.createElement('small'),b=document.createElement('strong');sm.textContent=h.q;b.textContent=h.a;d.append(sm,b);d.addEventListener('click',()=>{input=h.a;justSolved=true;show();document.getElementById('historyPanel').classList.remove('open');});box.append(d);});}
+document.querySelectorAll('.key').forEach(b=>b.addEventListener('click',()=>{let a=b.dataset.action,v=b.dataset.value;if(a==='clear')clear();else if(a==='equals')equals();else if(a==='sign')sign();else add(v);}));
+document.getElementById('backspace').addEventListener('click',back);
+document.getElementById('historyBtn').addEventListener('click',()=>document.getElementById('historyPanel').classList.add('open'));
+document.getElementById('closeHistory').addEventListener('click',()=>document.getElementById('historyPanel').classList.remove('open'));
+document.getElementById('convertBtn').addEventListener('click',()=>toast('Unit converter coming soon'));
+document.getElementById('scientificBtn').addEventListener('click',()=>toast('Scientific mode coming soon'));
+document.addEventListener('keydown',e=>{if(/[0-9.]/.test(e.key))add(e.key);else if(e.key==='+')add('+');else if(e.key==='-')add('−');else if(e.key==='*')add('×');else if(e.key==='/'){e.preventDefault();add('÷');}else if(e.key==='Enter'||e.key==='=')equals();else if(e.key==='Backspace')back();else if(e.key==='Escape')clear();else if(e.key==='%')add('%');});
+show();
+})();
+</script>
+</body>
+</html>
